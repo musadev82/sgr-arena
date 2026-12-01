@@ -13,6 +13,8 @@ export default function BlogDetail() {
   const [blog, setBlog] = useState<Blog | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [showSimplificationPlaceholder, setShowSimplificationPlaceholder] = useState(false);
+  const [showCommentAnalysisPlaceholder, setShowCommentAnalysisPlaceholder] = useState(false);
 
   const isOwner = blog?.authorId === user?.id;
   const currentUserName = user?.user_metadata?.full_name || user?.email || 'SGR Arena User';
@@ -21,6 +23,8 @@ export default function BlogDetail() {
     let active = true;
     setLoading(true);
     setError('');
+    setShowSimplificationPlaceholder(false);
+    setShowCommentAnalysisPlaceholder(false);
 
     fetchBlogById(id ?? '', user)
       .then((nextBlog) => {
@@ -78,6 +82,7 @@ export default function BlogDetail() {
   }
 
   const relatedPhone = blog.relatedSmartphoneId ? phones.find((phone) => phone.id === blog.relatedSmartphoneId) : null;
+  const blogComments = blog.comments.filter((comment) => comment.blogId === blog.id);
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 md:py-10">
@@ -122,6 +127,41 @@ export default function BlogDetail() {
           <p>{blog.description}</p>
         </div>
 
+        <div className="mt-5">
+          <button
+            type="button"
+            onClick={() => setShowSimplificationPlaceholder(true)}
+            className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-primary-dark"
+          >
+            <span aria-hidden="true">✨</span>
+            Simplify Blog with AI
+          </button>
+
+          {showSimplificationPlaceholder && (
+            <section className="mt-4 rounded-xl border border-primary/20 bg-primary-light/50 p-4" aria-labelledby="blog-ai-simplification-title" aria-live="polite">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 id="blog-ai-simplification-title" className="font-display font-bold text-ink">AI Simplified Explanation</h2>
+                    <span className="rounded-full border border-primary/20 bg-primary-light px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-primary">AI · Coming soon</span>
+                  </div>
+                  <p className="mt-2 text-sm leading-relaxed text-muted">
+                    AI processing is not connected yet. No simplified explanation has been generated. This article’s original content remains unchanged.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowSimplificationPlaceholder(false)}
+                  className="self-start rounded-md px-2 py-1 text-xs font-medium text-muted transition-colors hover:bg-surface hover:text-ink"
+                  aria-label="Hide AI simplified explanation placeholder"
+                >
+                  Hide
+                </button>
+              </div>
+            </section>
+          )}
+        </div>
+
         {blog.images.length > 1 && (
           <div className="mt-10 grid gap-4 md:grid-cols-2">
             {blog.images.slice(1).map((image, index) => (
@@ -149,21 +189,54 @@ export default function BlogDetail() {
         )}
 
         <div className="mt-10 rounded-2xl border border-edge bg-surface p-5 md:p-6">
-          <h3 className="font-display text-xl font-bold text-ink">AI Comment Insights</h3>
-          <p className="mt-2 text-sm text-muted">AI comment analysis will be available after backend integration.</p>
-
-          <div className="mt-5 grid gap-4 md:grid-cols-2 xl:grid-cols-5">
-            {['Common Topics', 'Positive Points', 'Negative Points', 'Sentiment', 'Overall Community Opinion'].map((label) => (
-              <div key={label} className="rounded-xl border border-dashed border-edge bg-bg p-3">
-                <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted">{label}</p>
-                <p className="mt-2 text-sm text-ink">Waiting for backend analysis</p>
-              </div>
-            ))}
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h2 className="font-display text-xl font-bold text-ink">Comments on this blog</h2>
+              <p className="mt-1 text-sm text-muted">
+                {blogComments.length} comment{blogComments.length === 1 ? '' : 's'} for this post
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowCommentAnalysisPlaceholder(true)}
+              className="inline-flex w-fit items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-primary-dark"
+            >
+              <span aria-hidden="true">✨</span>
+              Analyze Comments with AI
+            </button>
           </div>
+
+          {showCommentAnalysisPlaceholder && (
+            <section className="mt-4 rounded-xl border border-edge bg-bg p-4" aria-labelledby="blog-ai-comments-title" aria-live="polite">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 id="blog-ai-comments-title" className="font-display font-bold text-ink">AI Comment Analysis</h3>
+                    {blogComments.length > 0 && (
+                      <span className="rounded-full border border-primary/20 bg-primary-light px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-primary">AI · Coming soon</span>
+                    )}
+                  </div>
+                  <p className="mt-2 text-sm leading-relaxed text-muted">
+                    {blogComments.length === 0
+                      ? 'No comments or reviews available yet. Be the first to share your thoughts!'
+                      : `AI comment analysis will be available in a future phase. ${blogComments.length} genuine comment${blogComments.length === 1 ? '' : 's'} for this blog post are available, but no analysis has been generated.`}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowCommentAnalysisPlaceholder(false)}
+                  className="self-start rounded-md px-2 py-1 text-xs font-medium text-muted transition-colors hover:bg-surface hover:text-ink"
+                  aria-label="Hide AI comment analysis placeholder"
+                >
+                  Hide
+                </button>
+              </div>
+            </section>
+          )}
         </div>
 
         <BlogComments
-          comments={blog.comments}
+          comments={blogComments}
           onAddComment={handleAddComment}
           currentUserName={currentUserName}
           isAuthenticated={Boolean(user)}
