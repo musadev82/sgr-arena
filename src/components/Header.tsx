@@ -194,7 +194,7 @@ export default function Header() {
               </button>
             </div>
             <nav className="px-4 py-4 flex flex-col gap-1">
-              {[['/', 'Home'], ['/phones', 'Phones'], ['/finder', 'Finder'], ['/compare', 'Compare'], ['/reviews', 'Reviews'], ['/news', 'News'], ['/blogs', 'Blogs'], ['/community', 'Community'], ['/brands', 'Brands'], ['/upcoming', 'Upcoming'], ['/ai-summary', 'AI Insights'], [user ? '/profile' : '/login', user ? 'Profile' : 'Login']].map(([to, label]) => (
+              {[['/', 'Home'], ['/phones', 'Phones & AI Tools'], ['/finder', 'Finder'], ['/compare', 'Compare'], ['/reviews', 'Reviews'], ['/news', 'News'], ['/blogs', 'Blogs'], ['/community', 'Community'], ['/brands', 'Brands'], ['/upcoming', 'Upcoming'], [user ? '/profile' : '/login', user ? 'Profile' : 'Login']].map(([to, label]) => (
                 <Link key={to} to={to} onClick={() => setMobileMenuOpen(false)} className="py-2.5 px-3 rounded-md text-sm text-ink hover:bg-bg hover:text-primary transition-colors font-medium">{label}</Link>
               ))}
               {user && <button onClick={handleSignOut} className="py-2.5 px-3 rounded-md text-left text-sm text-ink hover:bg-bg hover:text-primary transition-colors font-medium">Logout</button>}

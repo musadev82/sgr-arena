@@ -52,11 +52,7 @@ export default function BlogComments({ comments, onAddComment, currentUserName, 
           {comments.map((comment) => (
             <div key={comment.commentId} className="flex gap-3 border-b border-edge pb-4 last:border-b-0 last:pb-0">
               <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary/10 text-xs font-bold text-primary">
-                {comment.avatar ? (
-                  <img src={comment.avatar} alt={comment.userName} className="h-full w-full object-cover" />
-                ) : (
-                  comment.userName.charAt(0).toUpperCase()
-                )}
+                {comment.userName.charAt(0).toUpperCase()}
               </div>
 
               <div className="flex-1">

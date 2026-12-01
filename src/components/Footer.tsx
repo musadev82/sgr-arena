@@ -53,7 +53,7 @@ export default function Footer() {
           <div>
             <h4 className="text-xs font-display font-bold text-ink mb-3 uppercase tracking-wide">AI Features</h4>
             <ul className="space-y-2">
-              {[['AI Phone Summary', '/ai-summary'], ['AI Comparison', '/ai-community'], ['Community Analysis', '/ai-community'], ['Smart Recommendations', '/finder']].map(([label, to]) => (
+              {[['AI Phone Tools', '/phones'], ['Smart Recommendations', '/finder']].map(([label, to]) => (
                 <li key={label}><Link to={to} className="text-xs text-muted hover:text-primary transition-colors">{label}</Link></li>
               ))}
             </ul>

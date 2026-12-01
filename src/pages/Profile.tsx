@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { phones } from '../data/phones';
+import { phones, type Phone } from '../data/phones';
 import PhoneCard from '../components/PhoneCard';
 import { useAuth } from '../context/AuthContext';
 
@@ -12,7 +12,7 @@ export default function Profile() {
   const [profile, setProfile] = useState({ name: accountName, email: user?.email || '', bio: user?.user_metadata?.bio || 'No bio added yet.' });
   const [draft, setDraft] = useState(profile);
 
-  const favoritePhones = [];
+  const favoritePhones: Phone[] = [];
   const savedComparisons: Array<{ id: number; phones: typeof phones }> = [];
   const myPosts: Array<{ id: number; title: string; likes: number; comments: number; date: string }> = [];
 

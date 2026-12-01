@@ -13,7 +13,7 @@ interface Comment {
   likes: number;
 }
 
-const TABS = ['Overview', 'Specifications', 'Prices', 'Reviews', 'Community', 'AI Summary'];
+const TABS = ['Overview', 'Specifications', 'Prices', 'Reviews', 'Community'];
 
 export default function PhoneDetail() {
   const { slug } = useParams();
@@ -153,26 +153,58 @@ export default function PhoneDetail() {
       </div>
 
       {/* Tab content */}
-      {activeTab === 'Overview' && <OverviewTab phone={phone} />}
+      {activeTab === 'Overview' && <OverviewTab key={phone.id} phone={phone} />}
       {activeTab === 'Specifications' && <SpecsTab phone={phone} />}
       {activeTab === 'Prices' && <PricesTab phone={phone} />}
       {activeTab === 'Reviews' && <ReviewsTab phone={phone} />}
       {activeTab === 'Community' && <CommunityTab phone={phone} />}
-      {activeTab === 'AI Summary' && <AISummaryTab phone={phone} />}
 
       {/* Comments section — always visible */}
-      <CommentsSection phone={phone} isLoggedIn={Boolean(user)} navigate={navigate} />
+      <CommentsSection key={phone.id} phone={phone} isLoggedIn={Boolean(user)} navigate={navigate} />
     </div>
   );
 }
 
 function OverviewTab({ phone }: { phone: any }) {
+  const [showSimplificationPlaceholder, setShowSimplificationPlaceholder] = useState(false);
+
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
       <div className="lg:col-span-2 space-y-5">
         <div>
           <h2 className="font-display font-semibold text-ink mb-2">Summary</h2>
           <p className="text-sm text-muted leading-relaxed">{phone.summary}</p>
+          <button
+            type="button"
+            onClick={() => setShowSimplificationPlaceholder(true)}
+            className="mt-3 inline-flex items-center gap-2 rounded-lg border border-primary/30 bg-primary-light px-3.5 py-2 text-sm font-semibold text-primary transition-colors hover:border-primary/60"
+          >
+            <span aria-hidden="true">✨</span>
+            Simplify Description with AI
+          </button>
+          {showSimplificationPlaceholder && (
+            <div className="mt-4 rounded-xl border border-primary/20 bg-primary-light/50 p-4" role="status" aria-live="polite">
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="font-display font-semibold text-ink">AI Simplified Explanation</h3>
+                    <span className="rounded-full border border-primary/20 bg-primary-light px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-primary">AI · Coming soon</span>
+                  </div>
+                  <p className="mt-2 text-sm leading-relaxed text-muted">
+                    AI processing is not connected yet. No simplified description has been generated. The original description above remains unchanged.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowSimplificationPlaceholder(false)}
+                  className="shrink-0 rounded-md px-2 py-1 text-xs font-medium text-muted transition-colors hover:bg-surface hover:text-ink"
+                  aria-label="Hide AI simplified explanation placeholder"
+                >
+                  Hide
+                </button>
+              </div>
+            </div>
+          )}
         </div>
         <div>
           <h2 className="font-display font-semibold text-ink mb-2">Highlights</h2>
@@ -369,6 +401,7 @@ function CommunityTab({ phone }: { phone: any }) {
 }
 
 function CommentsSection({ phone, isLoggedIn, navigate }: { phone: any; isLoggedIn: boolean; navigate: (to: string) => void }) {
+  const [showReviewAnalysisPlaceholder, setShowReviewAnalysisPlaceholder] = useState(false);
   const [comments, setComments] = useState<Comment[]>([
     { id: 1, author: 'Priya S.', avatar: 'PS', text: `Just got the ${phone.name} last week — absolutely love it! The display is stunning and battery easily lasts all day. Highly recommend.`, date: '2 days ago', likes: 24 },
     { id: 2, author: 'Rohan M.', avatar: 'RM', text: 'Camera performance in low light is incredible. Tried it against my previous phone and the difference is night and day. Worth every penny.', date: '4 days ago', likes: 18 },
@@ -399,9 +432,64 @@ function CommentsSection({ phone, isLoggedIn, navigate }: { phone: any; isLogged
   return (
     <div className="mt-10 pt-8 border-t border-edge">
       <div className="flex items-center justify-between mb-5">
-        <h2 className="font-display font-bold text-ink text-lg">
-          Comments <span className="text-muted font-normal text-sm ml-1">({comments.length})</span>
-        </h2>
+        <div>
+          <h2 className="font-display font-bold text-ink text-lg">
+            Community Comments <span className="text-muted font-normal text-sm ml-1">({comments.length})</span>
+          </h2>
+          <p className="mt-1 text-xs text-muted">Sample/local comments for UI preview; these are not genuine database-backed reviews.</p>
+        </div>
+      </div>
+
+      <div className="mb-6">
+        <button
+          type="button"
+          onClick={() => setShowReviewAnalysisPlaceholder(true)}
+          className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-primary-dark"
+        >
+          <span aria-hidden="true">✨</span>
+          Analyze Community Reviews with AI
+        </button>
+
+        {showReviewAnalysisPlaceholder && (
+          <section className="mt-4 rounded-xl border border-edge bg-surface p-4 md:p-5" aria-labelledby="community-analysis-title" aria-live="polite">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3 id="community-analysis-title" className="font-display font-bold text-ink">Community AI Analysis</h3>
+                  <span className="rounded-full border border-warning/30 bg-warning-light px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-warning">Unavailable</span>
+                </div>
+                <p className="mt-2 max-w-3xl text-sm leading-relaxed text-muted">
+                  Genuine database-backed reviews for the {phone.brand} {phone.name} are not connected. The sample comments below are not analyzed. Real review data and AI analysis will be connected in a future phase.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowReviewAnalysisPlaceholder(false)}
+                className="self-start rounded-md px-2 py-1 text-xs font-medium text-muted transition-colors hover:bg-bg hover:text-ink"
+                aria-label="Hide community AI analysis placeholder"
+              >
+                Hide
+              </button>
+            </div>
+
+            <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
+              {['Positive sentiment', 'Neutral sentiment', 'Negative sentiment', 'Comments analyzed'].map((label) => (
+                <div key={label} className="rounded-lg border border-edge bg-bg p-3">
+                  <p className="text-xs text-muted">{label}</p>
+                  <p className="mt-1 text-sm font-semibold text-ink">Unavailable</p>
+                </div>
+              ))}
+            </div>
+            <div className="mt-3 grid gap-3 sm:grid-cols-3">
+              {['Positive opinions & praised features', 'Negative opinions & common complaints', 'Overall community verdict'].map((label) => (
+                <div key={label} className="rounded-lg border border-dashed border-edge bg-bg p-3">
+                  <p className="text-xs font-semibold text-ink">{label}</p>
+                  <p className="mt-1 text-xs text-muted">Unavailable until genuine reviews are connected.</p>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
       </div>
 
       {/* Comment input */}
@@ -472,78 +560,6 @@ function CommentsSection({ phone, isLoggedIn, navigate }: { phone: any; isLogged
             </div>
           </div>
         ))}
-      </div>
-    </div>
-  );
-}
-
-function AISummaryTab({ phone }: { phone: any }) {
-  const [generated, setGenerated] = useState(false);
-  const [loading, setLoading] = useState(false);
-
-  function generate() {
-    setLoading(true);
-    setTimeout(() => { setLoading(false); setGenerated(true); }, 2000);
-  }
-
-  if (!generated) {
-    return (
-      <div className="bg-surface rounded-xl border border-edge p-8 text-center max-w-lg mx-auto">
-        <div className="w-12 h-12 bg-primary-light rounded-xl flex items-center justify-center mx-auto mb-4">
-          <svg className="w-6 h-6 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" /></svg>
-        </div>
-        <h3 className="font-display font-bold text-ink">AI Phone Summary</h3>
-        <p className="text-sm text-muted mt-2 leading-relaxed">Get a simple, easy-to-understand breakdown of the {phone.brand} {phone.name}'s specifications and who it's best for.</p>
-        {loading ? (
-          <div className="mt-4">
-            <div className="w-6 h-6 border-2 border-primary border-t-transparent rounded-full animate-spin mx-auto mb-2" />
-            <p className="text-xs text-muted">Analyzing smartphone specifications...</p>
-          </div>
-        ) : (
-          <button onClick={generate} className="mt-4 px-6 py-2.5 bg-primary text-white text-sm font-semibold rounded-lg hover:bg-primary-dark transition-colors">
-            Generate AI Summary
-          </button>
-        )}
-        <p className="text-[11px] text-muted mt-3">AI Prototype Insight — for informational purposes only</p>
-      </div>
-    );
-  }
-
-  return (
-    <div className="space-y-5 max-w-2xl">
-      <div className="flex items-center gap-2 p-3 bg-primary-light rounded-lg border border-primary/20">
-        <svg className="w-4 h-4 text-primary shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" /></svg>
-        <span className="text-xs font-semibold text-primary">AI Prototype Insight</span>
-        <span className="text-xs text-primary/70 ml-auto">Not a verified manufacturer statement</span>
-      </div>
-      <div>
-        <h3 className="font-display font-bold text-ink mb-2">What is the {phone.name}?</h3>
-        <p className="text-sm text-muted leading-relaxed">{phone.summary} In everyday terms, this means you get a phone that handles everything from heavy gaming to professional photography without breaking a sweat. The display is bright enough for outdoor use, and the battery should comfortably get most users through a full day.</p>
-      </div>
-      <div>
-        <h3 className="font-display font-bold text-ink mb-3">Best For</h3>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-          {[['📷', 'Photography'], ['🎮', 'Gaming'], ['🔋', 'Battery Life'], ['💼', 'Everyday Use']].map(([emoji, label]) => (
-            <div key={label} className="bg-bg rounded-lg p-3 text-center border border-edge">
-              <p className="text-2xl mb-1">{emoji}</p>
-              <p className="text-xs font-medium text-ink">{label}</p>
-            </div>
-          ))}
-        </div>
-      </div>
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div className="bg-success-light rounded-lg p-4 border border-success/20">
-          <h4 className="font-display font-semibold text-success text-sm mb-2">Strengths</h4>
-          <ul className="space-y-1.5">
-            {phone.pros.map((p: string) => <li key={p} className="text-xs text-ink flex gap-2"><span className="text-success">✓</span>{p}</li>)}
-          </ul>
-        </div>
-        <div className="bg-bg rounded-lg p-4 border border-edge">
-          <h4 className="font-display font-semibold text-muted text-sm mb-2">Things to Consider</h4>
-          <ul className="space-y-1.5">
-            {phone.cons.map((c: string) => <li key={c} className="text-xs text-ink flex gap-2"><span className="text-warning">!</span>{c}</li>)}
-          </ul>
-        </div>
       </div>
     </div>
   );

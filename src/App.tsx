@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { BrowserRouter, Navigate, Routes, Route } from 'react-router-dom';
 import Header from './components/Header';
 import Footer from './components/Footer';
 import RequireAuth from './components/RequireAuth';
@@ -15,8 +15,6 @@ import BlogDetail from './pages/BlogDetail';
 import CreateBlog from './pages/CreateBlog';
 import EditBlog from './pages/EditBlog';
 import Community from './pages/Community';
-import AISummary from './pages/AISummary';
-import AICommunity from './pages/AICommunity';
 import Brands from './pages/Brands';
 import BrandDetail from './pages/BrandDetail';
 import Upcoming from './pages/Upcoming';
@@ -47,8 +45,8 @@ export default function App() {
               <Route path="/profile" element={<Profile />} />
             </Route>
             <Route path="/community" element={<Community />} />
-            <Route path="/ai-summary" element={<AISummary />} />
-            <Route path="/ai-community" element={<AICommunity />} />
+            <Route path="/ai-summary" element={<Navigate to="/phones" replace />} />
+            <Route path="/ai-community" element={<Navigate to="/phones" replace />} />
             <Route path="/brands" element={<Brands />} />
             <Route path="/brands/:id" element={<BrandDetail />} />
             <Route path="/upcoming" element={<Upcoming />} />

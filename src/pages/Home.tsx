@@ -506,9 +506,9 @@ export default function Home() {
 
               <div className="space-y-2.5 flex-1">
                 {[
-                  { icon: '◈', label: 'AI Phone Summary', sub: 'Get simple, clear explanations', color: 'text-blue-400' },
-                  { icon: '⚡', label: 'Compare with AI', sub: 'See key differences instantly', color: 'text-cyan-400' },
-                  { icon: '◎', label: 'Community Analysis', sub: 'Understand what users really think', color: 'text-green-400' },
+                  { icon: '◈', label: 'Description simplification', sub: 'AI connection coming soon', color: 'text-blue-400' },
+                  { icon: '⚡', label: 'Compare smartphones', sub: 'See key differences instantly', color: 'text-cyan-400' },
+                  { icon: '◎', label: 'Community review analysis', sub: 'Requires genuine review data', color: 'text-green-400' },
                 ].map(f => (
                   <div key={f.label} className="flex items-start gap-2.5">
                     <div className="w-7 h-7 rounded-lg bg-white/10 flex items-center justify-center shrink-0 mt-0.5">
@@ -522,8 +522,8 @@ export default function Home() {
                 ))}
               </div>
 
-              <Link to="/ai-summary" className="mt-4 block w-full py-2.5 bg-white text-[#0D1B4B] text-sm font-bold rounded-lg text-center hover:bg-blue-50 transition-colors">
-                Try AI Assistant →
+              <Link to="/phones" className="mt-4 block w-full py-2.5 bg-white text-[#0D1B4B] text-sm font-bold rounded-lg text-center hover:bg-blue-50 transition-colors">
+                Explore AI Phone Tools →
               </Link>
             </div>
           </div>
