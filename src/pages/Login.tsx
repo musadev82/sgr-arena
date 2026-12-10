@@ -74,7 +74,7 @@ export default function Login() {
                 <svg className="w-6 h-6 text-success" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" /></svg>
               </div>
               <p className="text-sm font-semibold text-ink">Signed in successfully!</p>
-              <p className="text-xs text-muted mt-1">Redirecting to your profile...</p>
+              <p className="text-xs text-muted mt-1">Taking you back to where you left off...</p>
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-4">
@@ -117,7 +117,7 @@ export default function Login() {
 
         <p className="text-center text-sm text-muted mt-4">
           Don't have an account?{' '}
-          <Link to="/register" className="text-primary hover:underline font-medium">Create account</Link>
+          <Link to="/register" state={location.state} className="text-primary hover:underline font-medium">Create account</Link>
         </p>
       </div>
     </div>
