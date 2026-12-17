@@ -1,15 +1,18 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { getSupabaseClient } from '../lib/supabase';
+import { uploadRegistrationProof } from '../lib/registrations';
 
 export default function Register() {
   const navigate = useNavigate();
   const location = useLocation();
   const [form, setForm] = useState({ name: '', email: '', password: '', confirm: '' });
+  const [proof, setProof] = useState<File | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
   const [successMessage, setSuccessMessage] = useState('');
+  const [successDestination, setSuccessDestination] = useState('/login');
 
   function validate() {
     const errs: Record<string, string> = {};
@@ -20,6 +23,12 @@ export default function Register() {
     else if (form.password.length < 8) errs.password = 'Password must be at least 8 characters';
     if (!form.confirm) errs.confirm = 'Please confirm your password';
     else if (form.password !== form.confirm) errs.confirm = 'Passwords do not match';
+    if (!proof) errs.proof = 'Upload your payment transaction screenshot';
+    else if (!['image/jpeg', 'image/png', 'image/webp'].includes(proof.type)) {
+      errs.proof = 'Upload a JPG, PNG, or WebP image';
+    } else if (proof.size > 5 * 1024 * 1024) {
+      errs.proof = 'The screenshot must be 5 MB or smaller';
+    }
     return errs;
   }
 
@@ -30,7 +39,7 @@ export default function Register() {
     setLoading(true);
     setErrors({});
 
-    let data: { session: unknown } = { session: null };
+    let data: { session: { user: { id: string } } | null } = { session: null };
     let error: Error | null = null;
 
     try {
@@ -54,13 +63,21 @@ export default function Register() {
     }
 
     if (data.session) {
-      const from = (location.state as { from?: string } | null)?.from;
-      navigate(from || '/profile', { replace: true });
+      try {
+        if (proof) await uploadRegistrationProof(data.session.user.id, proof);
+      } catch (requestError) {
+        setLoading(false);
+        setSuccessDestination('/account-status');
+        setSuccessMessage(`Your account was created, but the screenshot upload failed: ${requestError instanceof Error ? requestError.message : 'Please try again.'}`);
+        setSuccess(true);
+        return;
+      }
+      navigate('/account-status', { replace: true });
       return;
     }
 
     setLoading(false);
-    setSuccessMessage('Check your email to confirm your account before signing in.');
+    setSuccessMessage('Check your email to confirm your account. Then sign in to submit your payment screenshot for review.');
     setSuccess(true);
   }
 
@@ -94,10 +111,16 @@ export default function Register() {
               </div>
               <p className="text-sm font-semibold text-ink">Account created!</p>
               <p className="text-xs text-muted mt-1">{successMessage}</p>
+              <Link to={successDestination} className="inline-block mt-4 text-sm font-semibold text-primary hover:underline">{successDestination === '/login' ? 'Sign in to finish registration' : 'Continue to account status'}</Link>
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-4">
               {errors.form && <p className="text-xs text-danger" role="alert">{errors.form}</p>}
+              <div className="rounded-lg border border-primary/20 bg-primary-light p-3">
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-muted">EasyPaisa payment account</p>
+                <p className="mt-1 text-sm font-bold text-ink">+92334-5729722</p>
+                <p className="mt-1 text-xs text-muted">Complete your payment and attach the transaction screenshot below.</p>
+              </div>
               {fields.map(field => (
                 <div key={field.key}>
                   <label className="text-xs font-medium text-ink mb-1 block">{field.label}</label>
@@ -121,6 +144,22 @@ export default function Register() {
                   {errors[field.key] && <p className="text-xs text-danger mt-1">{errors[field.key]}</p>}
                 </div>
               ))}
+              <div>
+                <label htmlFor="payment-proof" className="text-xs font-medium text-ink mb-1 block">Transaction screenshot</label>
+                <input
+                  id="payment-proof"
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  onChange={event => {
+                    setProof(event.target.files?.[0] ?? null);
+                    setErrors(current => ({ ...current, proof: '' }));
+                  }}
+                  className={`w-full px-3 py-2 text-xs border rounded-lg bg-bg file:mr-3 file:rounded-md file:border-0 file:bg-primary-light file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-primary ${errors.proof ? 'border-danger' : 'border-edge'}`}
+                />
+                <p className="mt-1 text-[11px] text-muted">JPG, PNG, or WebP; maximum 5 MB. Only the review team can access it.</p>
+                {proof && <p className="mt-1 text-xs text-muted">{proof.name}</p>}
+                {errors.proof && <p className="text-xs text-danger mt-1">{errors.proof}</p>}
+              </div>
               <button type="submit" disabled={loading} className="w-full py-2.5 bg-primary text-white text-sm font-semibold rounded-lg hover:bg-primary-dark transition-colors disabled:opacity-60 flex items-center justify-center gap-2">
                 {loading ? <><span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />Creating account...</> : 'Create Account'}
               </button>

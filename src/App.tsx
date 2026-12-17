@@ -1,7 +1,8 @@
-import { BrowserRouter, Navigate, Routes, Route } from 'react-router-dom';
+import { BrowserRouter, Navigate, Routes, Route, useLocation } from 'react-router-dom';
 import Header from './components/Header';
 import Footer from './components/Footer';
 import RequireAuth from './components/RequireAuth';
+import RequireSuperAdmin from './components/RequireSuperAdmin';
 import { AuthProvider } from './context/AuthContext';
 import Home from './pages/Home';
 import Phones from './pages/Phones';
@@ -21,15 +22,19 @@ import Upcoming from './pages/Upcoming';
 import Login from './pages/Login';
 import Register from './pages/Register';
 import Profile from './pages/Profile';
+import AccountStatus from './pages/AccountStatus';
+import AdminLogin from './pages/AdminLogin';
+import SuperAdminDashboard from './pages/SuperAdminDashboard';
 
-export default function App() {
+function AppContent() {
+  const location = useLocation();
+  const isAdminRoute = location.pathname.startsWith('/admin');
+
   return (
-    <BrowserRouter>
-      <AuthProvider>
-        <div className="min-h-screen flex flex-col bg-bg">
-          <Header />
-          <main className="flex-1">
-            <Routes>
+    <div className="min-h-screen flex flex-col bg-bg">
+      {!isAdminRoute && <Header />}
+      <main className="flex-1">
+        <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/phones" element={<Phones />} />
             <Route path="/phones/:slug" element={<PhoneDetail />} />
@@ -52,10 +57,23 @@ export default function App() {
             <Route path="/upcoming" element={<Upcoming />} />
             <Route path="/login" element={<Login />} />
             <Route path="/register" element={<Register />} />
-            </Routes>
-          </main>
-          <Footer />
-        </div>
+            <Route path="/account-status" element={<AccountStatus />} />
+            <Route path="/admin/login" element={<AdminLogin />} />
+            <Route element={<RequireSuperAdmin />}>
+              <Route path="/admin" element={<SuperAdminDashboard />} />
+            </Route>
+        </Routes>
+      </main>
+      {!isAdminRoute && <Footer />}
+    </div>
+  );
+}
+
+export default function App() {
+  return (
+    <BrowserRouter>
+      <AuthProvider>
+        <AppContent />
       </AuthProvider>
     </BrowserRouter>
   );

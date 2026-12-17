@@ -1,11 +1,16 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import type { Session, User } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
+import { getRegistrationStatus, type RegistrationStatus } from '../lib/registrations';
 
 interface AuthContextValue {
   session: Session | null;
   user: User | null;
   loading: boolean;
+  registrationStatus: RegistrationStatus | null;
+  registrationLoading: boolean;
+  registrationError: string;
+  refreshRegistrationStatus: () => Promise<void>;
   signOut: () => Promise<{ error: Error | null }>;
 }
 
@@ -14,6 +19,10 @@ const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
+  const [registrationStatus, setRegistrationStatus] = useState<RegistrationStatus | null>(null);
+  const [registrationLoading, setRegistrationLoading] = useState(false);
+  const [registrationError, setRegistrationError] = useState('');
+  const [checkedUserId, setCheckedUserId] = useState<string | null>(null);
 
   useEffect(() => {
     if (!supabase) {
@@ -41,6 +50,41 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
+  useEffect(() => {
+    const userId = session?.user.id;
+    if (!userId) {
+      setRegistrationStatus(null);
+      setRegistrationError('');
+      setCheckedUserId(null);
+      setRegistrationLoading(false);
+      return;
+    }
+
+    let active = true;
+    setRegistrationLoading(true);
+    setRegistrationError('');
+    getRegistrationStatus(userId)
+      .then(status => {
+        if (active) {
+          setRegistrationStatus(status);
+          setCheckedUserId(userId);
+        }
+      })
+      .catch(error => {
+        if (active) {
+          setRegistrationError(error instanceof Error ? error.message : 'Unable to verify your account status.');
+          setCheckedUserId(userId);
+        }
+      })
+      .finally(() => {
+        if (active) setRegistrationLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [session?.user.id]);
+
   async function signOut() {
     if (!supabase) {
       return { error: new Error('Supabase is not configured.') };
@@ -50,8 +94,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return { error };
   }
 
+  async function refreshRegistrationStatus() {
+    if (!session?.user.id) return;
+    setRegistrationLoading(true);
+    setRegistrationError('');
+    try {
+      const status = await getRegistrationStatus(session.user.id);
+      setRegistrationStatus(status);
+      setCheckedUserId(session.user.id);
+    } catch (error) {
+      setRegistrationError(error instanceof Error ? error.message : 'Unable to verify your account status.');
+    } finally {
+      setRegistrationLoading(false);
+    }
+  }
+
   return (
-    <AuthContext.Provider value={{ session, user: session?.user ?? null, loading, signOut }}>
+    <AuthContext.Provider value={{
+      session,
+      user: session?.user ?? null,
+      loading,
+      registrationStatus,
+      registrationLoading: registrationLoading || (!!session && checkedUserId !== session.user.id),
+      registrationError,
+      refreshRegistrationStatus,
+      signOut,
+    }}>
       {children}
     </AuthContext.Provider>
   );
