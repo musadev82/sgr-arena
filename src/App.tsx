@@ -25,6 +25,7 @@ import Profile from './pages/Profile';
 import AccountStatus from './pages/AccountStatus';
 import AdminLogin from './pages/AdminLogin';
 import SuperAdminDashboard from './pages/SuperAdminDashboard';
+import ResetPassword from './pages/ResetPassword';
 
 function AppContent() {
   const location = useLocation();
@@ -56,6 +57,7 @@ function AppContent() {
             <Route path="/brands/:id" element={<BrandDetail />} />
             <Route path="/upcoming" element={<Upcoming />} />
             <Route path="/login" element={<Login />} />
+            <Route path="/reset-password" element={<ResetPassword />} />
             <Route path="/register" element={<Register />} />
             <Route path="/account-status" element={<AccountStatus />} />
             <Route path="/admin/login" element={<AdminLogin />} />

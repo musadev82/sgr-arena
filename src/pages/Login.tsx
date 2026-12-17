@@ -9,6 +9,13 @@ export default function Login() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
+  const [forgotPassword, setForgotPassword] = useState(false);
+  const [resetEmail, setResetEmail] = useState('');
+  const [recoveryLoading, setRecoveryLoading] = useState(false);
+  const [recoveryError, setRecoveryError] = useState('');
+  const [recoverySent, setRecoverySent] = useState(false);
+
+  const locationState = location.state as { from?: string; passwordResetSuccess?: boolean; signOutWarning?: string } | null;
 
   function validate() {
     const errs: Record<string, string> = {};
@@ -52,8 +59,35 @@ export default function Login() {
     }
 
     setSuccess(true);
-    const from = (location.state as { from?: string } | null)?.from;
+    const from = locationState?.from;
     navigate(from || '/profile', { replace: true });
+  }
+
+  async function handleForgotPassword(e: React.FormEvent) {
+    e.preventDefault();
+    const email = resetEmail.trim();
+    if (!email) {
+      setRecoveryError('Email is required.');
+      return;
+    }
+    if (!/\S+@\S+\.\S+/.test(email)) {
+      setRecoveryError('Enter a valid email address.');
+      return;
+    }
+
+    setRecoveryLoading(true);
+    setRecoveryError('');
+    try {
+      const { error } = await getSupabaseClient().auth.resetPasswordForEmail(email, {
+        redirectTo: `${window.location.origin}/reset-password`,
+      });
+      if (error) throw error;
+      setRecoverySent(true);
+    } catch (requestError) {
+      setRecoveryError(requestError instanceof Error ? requestError.message : 'Unable to send a password recovery email.');
+    } finally {
+      setRecoveryLoading(false);
+    }
   }
 
   return (
@@ -68,6 +102,12 @@ export default function Login() {
         </div>
 
         <div className="bg-surface rounded-xl border border-edge p-6">
+          {locationState?.passwordResetSuccess && (
+            <p role="status" className="mb-4 rounded-lg bg-success-light p-3 text-xs text-success">
+              Your password was updated. Sign in with your new password.
+              {locationState.signOutWarning && <span className="mt-1 block">{locationState.signOutWarning}</span>}
+            </p>
+          )}
           {success ? (
             <div className="text-center py-4">
               <div className="w-12 h-12 bg-success-light rounded-full flex items-center justify-center mx-auto mb-3">
@@ -76,6 +116,44 @@ export default function Login() {
               <p className="text-sm font-semibold text-ink">Signed in successfully!</p>
               <p className="text-xs text-muted mt-1">Taking you back to where you left off...</p>
             </div>
+          ) : forgotPassword ? (
+            <form onSubmit={handleForgotPassword} className="space-y-4">
+              <div>
+                <h2 className="text-sm font-semibold text-ink">Reset your password</h2>
+                <p className="mt-1 text-xs text-muted">Enter your account email and we’ll send you a secure recovery link.</p>
+              </div>
+              {recoveryError && <p className="text-xs text-danger" role="alert">{recoveryError}</p>}
+              {recoverySent ? (
+                <div role="status" className="rounded-lg bg-success-light p-3 text-xs text-success">
+                  If an account exists for that email, a password recovery link has been sent. Check your inbox.
+                </div>
+              ) : (
+                <>
+                  <div>
+                    <label htmlFor="recovery-email" className="text-xs font-medium text-ink mb-1 block">Email address</label>
+                    <input
+                      id="recovery-email"
+                      type="email"
+                      autoComplete="email"
+                      value={resetEmail}
+                      onChange={event => { setResetEmail(event.target.value); setRecoveryError(''); }}
+                      placeholder="you@example.com"
+                      className="w-full px-3 py-2.5 text-sm border border-edge rounded-lg bg-bg focus:outline-none focus:border-primary transition-colors"
+                    />
+                  </div>
+                  <button type="submit" disabled={recoveryLoading} className="w-full py-2.5 bg-primary text-white text-sm font-semibold rounded-lg hover:bg-primary-dark transition-colors disabled:opacity-60">
+                    {recoveryLoading ? 'Sending link…' : 'Send recovery link'}
+                  </button>
+                </>
+              )}
+              <button
+                type="button"
+                onClick={() => { setForgotPassword(false); setRecoveryError(''); setRecoverySent(false); }}
+                className="w-full text-xs font-medium text-primary hover:underline"
+              >
+                Back to sign in
+              </button>
+            </form>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-4">
               {errors.form && <p className="text-xs text-danger" role="alert">{errors.form}</p>}
@@ -106,7 +184,18 @@ export default function Login() {
                   <input type="checkbox" checked={form.remember} onChange={e => setForm(f => ({ ...f, remember: e.target.checked }))} className="accent-primary" />
                   Remember me
                 </label>
-                <button type="button" className="text-xs text-primary hover:underline">Forgot password?</button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setResetEmail(form.email);
+                    setRecoveryError('');
+                    setRecoverySent(false);
+                    setForgotPassword(true);
+                  }}
+                  className="text-xs text-primary hover:underline"
+                >
+                  Forgot password?
+                </button>
               </div>
               <button type="submit" disabled={loading} className="w-full py-2.5 bg-primary text-white text-sm font-semibold rounded-lg hover:bg-primary-dark transition-colors disabled:opacity-60 flex items-center justify-center gap-2">
                 {loading ? <><span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />Signing in...</> : 'Sign In'}
