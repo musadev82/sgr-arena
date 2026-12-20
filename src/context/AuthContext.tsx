@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Session, User } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
 import { getRegistrationStatus, type RegistrationStatus } from '../lib/registrations';
@@ -11,7 +11,10 @@ interface AuthContextValue {
   registrationStatus: RegistrationStatus | null;
   registrationLoading: boolean;
   registrationError: string;
+  adminPasswordVerified: boolean;
   refreshRegistrationStatus: () => Promise<void>;
+  markAdminPasswordVerified: (userId: string) => void;
+  clearAdminPasswordVerification: () => void;
   signOut: () => Promise<{ error: Error | null }>;
 }
 
@@ -25,6 +28,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [registrationLoading, setRegistrationLoading] = useState(false);
   const [registrationError, setRegistrationError] = useState('');
   const [checkedUserId, setCheckedUserId] = useState<string | null>(null);
+  const [adminPasswordVerifiedUserId, setAdminPasswordVerifiedUserId] = useState<string | null>(null);
+  const currentUserId = useRef<string | null>(null);
 
   useEffect(() => {
     if (!supabase) {
@@ -36,12 +41,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     supabase.auth.getSession().then(({ data }) => {
       if (mounted) {
+        currentUserId.current = data.session?.user.id ?? null;
         setSession(data.session);
         setLoading(false);
       }
     });
 
     const { data: listener } = supabase.auth.onAuthStateChange((event, nextSession) => {
+      const nextUserId = nextSession?.user.id ?? null;
+      if (event === 'SIGNED_OUT' || event === 'PASSWORD_RECOVERY' || (currentUserId.current && currentUserId.current !== nextUserId)) {
+        setAdminPasswordVerifiedUserId(null);
+      }
+      currentUserId.current = nextUserId;
       setSession(nextSession);
       if (event === 'PASSWORD_RECOVERY') {
         setPasswordRecovery(true);
@@ -116,6 +127,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }
 
+  const markAdminPasswordVerified = useCallback((userId: string) => {
+    setAdminPasswordVerifiedUserId(userId);
+  }, []);
+
+  const clearAdminPasswordVerification = useCallback(() => {
+    setAdminPasswordVerifiedUserId(null);
+  }, []);
+
   return (
     <AuthContext.Provider value={{
       session,
@@ -125,7 +144,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       registrationStatus,
       registrationLoading: registrationLoading || (!!session && checkedUserId !== session.user.id),
       registrationError,
+      adminPasswordVerified: !!session && adminPasswordVerifiedUserId === session.user.id,
       refreshRegistrationStatus,
+      markAdminPasswordVerified,
+      clearAdminPasswordVerification,
       signOut,
     }}>
       {children}

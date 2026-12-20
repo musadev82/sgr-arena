@@ -24,6 +24,7 @@ import Register from './pages/Register';
 import Profile from './pages/Profile';
 import AccountStatus from './pages/AccountStatus';
 import AdminLogin from './pages/AdminLogin';
+import AdminPasswordVerification from './pages/AdminPasswordVerification';
 import SuperAdminDashboard from './pages/SuperAdminDashboard';
 import ResetPassword from './pages/ResetPassword';
 
@@ -61,6 +62,9 @@ function AppContent() {
             <Route path="/register" element={<Register />} />
             <Route path="/account-status" element={<AccountStatus />} />
             <Route path="/admin/login" element={<AdminLogin />} />
+            <Route element={<RequireSuperAdmin requirePasswordVerification={false} />}>
+              <Route path="/admin/verify" element={<AdminPasswordVerification />} />
+            </Route>
             <Route element={<RequireSuperAdmin />}>
               <Route path="/admin" element={<SuperAdminDashboard />} />
             </Route>

@@ -12,7 +12,20 @@ export default function Header() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const searchRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
-  const { user, signOut } = useAuth();
+  const {
+    user,
+    signOut,
+    registrationStatus,
+    registrationLoading,
+    registrationError,
+    clearAdminPasswordVerification,
+  } = useAuth();
+  const canAccessAdminPanel =
+    !registrationLoading &&
+    !registrationError &&
+    user?.app_metadata?.role === 'super_admin' &&
+    registrationStatus !== 'pending' &&
+    registrationStatus !== 'rejected';
 
   useEffect(() => {
     if (searchQuery.trim().length > 1) {
@@ -77,6 +90,9 @@ export default function Header() {
               <NavLink to="/news" className={navLinkClass}>News</NavLink>
               <NavLink to="/blogs" className={navLinkClass}>Blogs</NavLink>
               <NavLink to="/community" className={navLinkClass}>Community</NavLink>
+              {canAccessAdminPanel && (
+                <NavLink to="/admin/verify" onClick={clearAdminPasswordVerification} className={navLinkClass}>Admin Panel</NavLink>
+              )}
               <NavLink to="/brands" className={navLinkClass}>Brands</NavLink>
               <NavLink to="/upcoming" className={navLinkClass}>Upcoming</NavLink>
             </nav>
@@ -197,6 +213,11 @@ export default function Header() {
               {[['/', 'Home'], ['/phones', 'Phones & AI Tools'], ['/finder', 'Finder'], ['/compare', 'Compare'], ['/reviews', 'Reviews'], ['/news', 'News'], ['/blogs', 'Blogs'], ['/community', 'Community'], ['/brands', 'Brands'], ['/upcoming', 'Upcoming'], [user ? '/profile' : '/login', user ? 'Profile' : 'Login']].map(([to, label]) => (
                 <Link key={to} to={to} onClick={() => setMobileMenuOpen(false)} className="py-2.5 px-3 rounded-md text-sm text-ink hover:bg-bg hover:text-primary transition-colors font-medium">{label}</Link>
               ))}
+              {canAccessAdminPanel && (
+                <Link to="/admin/verify" onClick={() => { clearAdminPasswordVerification(); setMobileMenuOpen(false); }} className="py-2.5 px-3 rounded-md text-sm text-ink hover:bg-bg hover:text-primary transition-colors font-medium">
+                  Admin Panel
+                </Link>
+              )}
               {user && <button onClick={handleSignOut} className="py-2.5 px-3 rounded-md text-left text-sm text-ink hover:bg-bg hover:text-primary transition-colors font-medium">Logout</button>}
             </nav>
           </div>

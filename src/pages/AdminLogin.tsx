@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
 import { getSupabaseClient } from '../lib/supabase';
 
 export default function AdminLogin() {
   const navigate = useNavigate();
+  const { markAdminPasswordVerified, clearAdminPasswordVerification } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -13,6 +15,7 @@ export default function AdminLogin() {
     event.preventDefault();
     setLoading(true);
     setError('');
+    clearAdminPasswordVerification();
     try {
       const client = getSupabaseClient();
       const { data, error: loginError } = await client.auth.signInWithPassword({ email: email.trim(), password });
@@ -22,11 +25,13 @@ export default function AdminLogin() {
         if (signOutError) throw signOutError;
         throw new Error('This account does not have super admin access.');
       }
+      markAdminPasswordVerified(data.user.id);
       navigate('/admin', { replace: true });
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : 'Unable to sign in.');
     } finally {
       setLoading(false);
+      setPassword('');
     }
   }
 
