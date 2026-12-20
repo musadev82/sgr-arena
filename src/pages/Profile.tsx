@@ -1,20 +1,53 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { phones, type Phone } from '../data/phones';
+import { type Blog } from '../data/blogs';
 import PhoneCard from '../components/PhoneCard';
+import BlogCard from '../components/blogs/BlogCard';
 import { useAuth } from '../context/AuthContext';
+import { fetchPublishedBlogsByAuthor } from '../lib/blogsService';
 
 export default function Profile() {
   const { user, signOut } = useAuth();
   const [activeTab, setActiveTab] = useState('Favorites');
   const [editing, setEditing] = useState(false);
+  const [publishedBlogs, setPublishedBlogs] = useState<Blog[]>([]);
+  const [blogsLoading, setBlogsLoading] = useState(true);
+  const [blogsError, setBlogsError] = useState('');
   const accountName = user?.user_metadata?.full_name || 'SGR Arena User';
   const [profile, setProfile] = useState({ name: accountName, email: user?.email || '', bio: user?.user_metadata?.bio || 'No bio added yet.' });
   const [draft, setDraft] = useState(profile);
 
   const favoritePhones: Phone[] = [];
   const savedComparisons: Array<{ id: number; phones: typeof phones }> = [];
-  const myPosts: Array<{ id: number; title: string; likes: number; comments: number; date: string }> = [];
+
+  useEffect(() => {
+    const userId = user?.id;
+    if (!userId) {
+      setPublishedBlogs([]);
+      setBlogsLoading(false);
+      setBlogsError('');
+      return;
+    }
+
+    let active = true;
+    setBlogsLoading(true);
+    setBlogsError('');
+    fetchPublishedBlogsByAuthor(userId, user)
+      .then(blogs => {
+        if (active) setPublishedBlogs(blogs);
+      })
+      .catch(error => {
+        if (active) setBlogsError(error instanceof Error ? error.message : 'Could not load your blogs.');
+      })
+      .finally(() => {
+        if (active) setBlogsLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [user]);
 
   function saveProfile() {
     setProfile(draft);
@@ -26,7 +59,7 @@ export default function Profile() {
     if (!error) window.location.assign('/login');
   }
 
-  const tabs = ['Favorites', 'Comparisons', 'Posts', 'Reviews'];
+  const tabs = ['Favorites', 'Comparisons', 'Post Blog', 'Reviews'];
 
   return (
     <div className="max-w-5xl mx-auto px-4 py-6">
@@ -138,21 +171,34 @@ export default function Profile() {
         </div>
       )}
 
-      {activeTab === 'Posts' && (
+      {activeTab === 'Post Blog' && (
         <div>
-          <h2 className="font-display font-semibold text-ink mb-4">My Community Posts</h2>
-          <div className="space-y-3">
-            {myPosts.map(post => (
-              <Link key={post.id} to="/community" className="bg-surface rounded-lg border border-edge p-4 block hover:border-primary/40 transition-all">
-                <h3 className="text-sm font-display font-semibold text-ink">{post.title}</h3>
-                <div className="flex items-center gap-4 mt-2 text-xs text-muted">
-                  <span>❤️ {post.likes}</span>
-                  <span>💬 {post.comments}</span>
-                  <span className="ml-auto">{post.date}</span>
-                </div>
+          <h2 className="font-display font-semibold text-ink mb-4">My Published Blogs</h2>
+          {blogsLoading ? (
+            <div className="bg-surface rounded-lg border border-edge p-12 text-center">
+              <p className="text-muted text-sm">Loading your blogs...</p>
+            </div>
+          ) : blogsError ? (
+            <div className="bg-surface rounded-lg border border-danger/20 p-6 text-center">
+              <p className="text-danger text-sm">{blogsError}</p>
+            </div>
+          ) : publishedBlogs.length === 0 ? (
+            <div className="bg-surface rounded-lg border border-edge p-12 text-center">
+              <p className="text-muted text-sm">Your first blog starts here!</p>
+              <Link to="/blogs/create" className="mt-4 inline-flex rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-primary-dark">
+                Write Your First Blog
               </Link>
-            ))}
-          </div>
+            </div>
+          ) : (
+            <>
+              <Link to="/blogs/create" className="mb-4 inline-flex rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-primary-dark">
+                Post Blog
+              </Link>
+              <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+                {publishedBlogs.map(blog => <BlogCard key={blog.id} blog={blog} />)}
+              </div>
+            </>
+          )}
         </div>
       )}
 

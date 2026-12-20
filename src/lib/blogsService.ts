@@ -136,6 +136,20 @@ export async function fetchBlogsFromSupabase(user?: User | null): Promise<Blog[]
   return posts.map((post) => mapBlog(post, mapImages(images.filter((image) => image.blog_id === post.id)), [], user));
 }
 
+export async function fetchPublishedBlogsByAuthor(authorId: string, user?: User | null): Promise<Blog[]> {
+  const { data, error } = await requireClient()
+    .from('blog_posts')
+    .select('*')
+    .eq('author_id', authorId)
+    .eq('status', 'published')
+    .order('created_at', { ascending: false });
+  if (error) throw new Error(`Could not load your blogs: ${error.message}`);
+
+  const posts = (data ?? []) as BlogPostRow[];
+  const images = await fetchImages(posts.map((post) => post.id));
+  return posts.map((post) => mapBlog(post, mapImages(images.filter((image) => image.blog_id === post.id)), [], user));
+}
+
 export async function fetchBlogById(blogId: string, user?: User | null): Promise<Blog | null> {
   const { data, error } = await requireClient().from('blog_posts').select('*').eq('id', blogId).eq('status', 'published').maybeSingle();
   if (error) throw new Error(`Could not load blog: ${error.message}`);
