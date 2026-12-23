@@ -2,7 +2,7 @@ import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 
 export default function RequireAuth() {
-  const { loading, user, registrationStatus, registrationLoading, registrationError } = useAuth();
+  const { loading, user, emailVerified, registrationStatus, registrationLoading, registrationError } = useAuth();
   const location = useLocation();
 
   if (loading || registrationLoading) {
@@ -21,6 +21,10 @@ export default function RequireAuth() {
         <button type="button" onClick={() => window.location.reload()} className="mt-4 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white">Try again</button>
       </div>
     );
+  }
+
+  if (!emailVerified) {
+    return <Navigate to="/account-status" replace state={{ emailVerificationRequired: true, from: `${location.pathname}${location.search}` }} />;
   }
 
   if (registrationStatus === 'pending' || registrationStatus === 'rejected') {

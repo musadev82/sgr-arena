@@ -34,6 +34,7 @@ export default function Login() {
     setErrors({});
 
     let error: Error | null = null;
+    let emailVerified = false;
 
     try {
       const client = getSupabaseClient();
@@ -48,6 +49,7 @@ export default function Login() {
         password: form.password,
       });
       error = authError ?? (data.session ? null : new Error('No authenticated session was returned.'));
+      emailVerified = !!data.user?.email_confirmed_at;
     } catch (requestError) {
       error = requestError instanceof Error ? requestError : new Error('Unable to sign in right now.');
     }
@@ -55,6 +57,11 @@ export default function Login() {
     if (error) {
       setLoading(false);
       setErrors({ form: error.message });
+      return;
+    }
+
+    if (!emailVerified) {
+      navigate('/account-status', { replace: true, state: { emailVerificationRequired: true } });
       return;
     }
 

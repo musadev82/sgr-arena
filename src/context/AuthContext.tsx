@@ -8,6 +8,7 @@ interface AuthContextValue {
   user: User | null;
   loading: boolean;
   passwordRecovery: boolean;
+  emailVerified: boolean;
   registrationStatus: RegistrationStatus | null;
   registrationLoading: boolean;
   registrationError: string;
@@ -101,7 +102,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => {
       active = false;
     };
-  }, [session?.user.id]);
+  }, [session?.user.id, session?.user.email_confirmed_at]);
 
   async function signOut() {
     if (!supabase) {
@@ -141,6 +142,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       user: session?.user ?? null,
       loading,
       passwordRecovery,
+      emailVerified: !!session?.user.email_confirmed_at,
       registrationStatus,
       registrationLoading: registrationLoading || (!!session && checkedUserId !== session.user.id),
       registrationError,

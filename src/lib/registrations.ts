@@ -1,11 +1,16 @@
 import { getSupabaseClient } from './supabase';
 
 export type RegistrationStatus = 'pending' | 'approved' | 'rejected';
+export type RegistrationType = 'personal' | 'business';
 
 export interface UserRegistration {
   user_id: string;
-  full_name: string;
+  full_name: string | null;
   email: string;
+  registration_type: RegistrationType;
+  business_name: string | null;
+  business_information: string | null;
+  email_verified_at: string | null;
   payment_screenshot_path: string | null;
   status: RegistrationStatus;
   submitted_at: string;
@@ -16,7 +21,7 @@ export interface UserRegistration {
 export async function getUserRegistration(userId: string): Promise<UserRegistration | null> {
   const { data, error } = await getSupabaseClient()
     .from('user_registrations')
-    .select('user_id, full_name, email, payment_screenshot_path, status, submitted_at, reviewed_at, admin_note')
+    .select('user_id, full_name, email, registration_type, business_name, business_information, email_verified_at, payment_screenshot_path, status, submitted_at, reviewed_at, admin_note')
     .eq('user_id', userId)
     .maybeSingle();
 
@@ -49,6 +54,7 @@ export async function uploadRegistrationProof(userId: string, file: File) {
     .from('user_registrations')
     .update({ payment_screenshot_path: path })
     .eq('user_id', userId)
+    .eq('registration_type', 'business')
     .eq('status', 'pending')
     .select('user_id')
     .maybeSingle();
@@ -60,7 +66,7 @@ export async function uploadRegistrationProof(userId: string, file: File) {
 export async function getAdminRegistrations(): Promise<UserRegistration[]> {
   const { data, error } = await getSupabaseClient()
     .from('user_registrations')
-    .select('user_id, full_name, email, payment_screenshot_path, status, submitted_at, reviewed_at, admin_note')
+    .select('user_id, full_name, email, registration_type, business_name, business_information, email_verified_at, payment_screenshot_path, status, submitted_at, reviewed_at, admin_note')
     .order('submitted_at', { ascending: false });
 
   if (error) throw error;
@@ -84,6 +90,7 @@ export async function reviewRegistration(userId: string, reviewerId: string, sta
       reviewed_by: reviewerId,
     })
     .eq('user_id', userId)
+    .eq('registration_type', 'business')
     .eq('status', 'pending')
     .select('user_id')
     .maybeSingle();
