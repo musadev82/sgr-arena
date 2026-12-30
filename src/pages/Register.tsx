@@ -271,6 +271,14 @@ export default function Register() {
                     <p className="mt-1 text-sm font-bold text-ink">+92334-5729722</p>
                     <p className="mt-1 text-xs text-muted">Complete your payment and upload the transaction screenshot below.</p>
                   </div>
+                  <div className="rounded-lg border border-primary/20 bg-primary-light p-3">
+                    <p className="text-xs font-semibold text-ink">
+                      Initial Registration Payment: <span className="font-bold text-primary">Rs. 500</span>
+                    </p>
+                    <p className="mt-1 text-xs leading-5 text-muted">
+                      A one-time initial payment of Rs. 500 is required to register your Business Account. Please complete the payment and upload a clear screenshot of the transaction below for verification.
+                    </p>
+                  </div>
                   <div>
                     <label htmlFor="payment-proof" className="text-xs font-medium text-ink mb-1 block">Required transaction screenshot</label>
                     <input
