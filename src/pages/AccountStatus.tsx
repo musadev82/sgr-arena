@@ -1,10 +1,17 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { getUserRegistration, uploadRegistrationProof, type UserRegistration } from '../lib/registrations';
+import {
+  getAuthErrorMessage,
+  getUserRegistration,
+  readAuthRedirectError,
+  resendVerificationEmail,
+  uploadRegistrationProof,
+  type UserRegistration,
+} from '../lib/registrations';
 
 export default function AccountStatus() {
-  const { user, emailVerified, loading: authLoading, registrationStatus, registrationLoading, registrationError, refreshRegistrationStatus } = useAuth();
+  const { user, loading: authLoading, registrationStatus, registrationLoading, registrationError, refreshRegistrationStatus } = useAuth();
   const [registration, setRegistration] = useState<UserRegistration | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [loading, setLoading] = useState(true);
@@ -12,6 +19,10 @@ export default function AccountStatus() {
   const [checking, setChecking] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [redirectError] = useState(() => readAuthRedirectError());
+  const [resendEmail, setResendEmail] = useState('');
+  const [resendLoading, setResendLoading] = useState(false);
+  const [resendStatus, setResendStatus] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
   useEffect(() => {
     if (!user) {
@@ -35,7 +46,25 @@ export default function AccountStatus() {
     return () => {
       active = false;
     };
-  }, [user?.id]);
+  }, [user?.id, user?.email_confirmed_at]);
+
+  async function handleResend(emailToUse: string) {
+    const trimmed = emailToUse.trim();
+    if (!trimmed || !/\S+@\S+\.\S+/.test(trimmed)) {
+      setResendStatus({ type: 'error', message: 'Enter a valid email address.' });
+      return;
+    }
+    setResendLoading(true);
+    setResendStatus(null);
+    try {
+      await resendVerificationEmail(trimmed);
+      setResendStatus({ type: 'success', message: `Verification email requested for ${trimmed}. Check your inbox and spam folder.` });
+    } catch (requestError) {
+      setResendStatus({ type: 'error', message: getAuthErrorMessage(requestError, 'Unable to resend the verification email right now.') });
+    } finally {
+      setResendLoading(false);
+    }
+  }
 
   async function checkStatus() {
     if (!user) return;
@@ -87,7 +116,48 @@ export default function AccountStatus() {
       <div className="mx-auto my-16 max-w-lg rounded-2xl border border-edge bg-surface p-8 text-center">
         <h1 className="font-display text-xl font-bold text-ink">Finish your registration</h1>
         <p className="mt-2 text-sm text-muted">Confirm your email, then sign in. Business accounts can submit payment proof after verification.</p>
-        <Link to="/login" className="mt-5 inline-flex rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-white">Sign in</Link>
+        {redirectError && (
+          <p role="alert" className="mt-4 rounded-lg border border-danger/20 bg-danger/5 p-3 text-xs text-danger">
+            {redirectError}
+          </p>
+        )}
+        <form
+          onSubmit={event => {
+            event.preventDefault();
+            void handleResend(resendEmail);
+          }}
+          className="mt-6 space-y-2 text-left"
+        >
+          <label htmlFor="resend-verification-email" className="block text-xs font-medium text-ink">
+            Didn&apos;t receive the verification email?
+          </label>
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <input
+              id="resend-verification-email"
+              type="email"
+              value={resendEmail}
+              onChange={event => setResendEmail(event.target.value)}
+              placeholder="you@example.com"
+              className="flex-1 rounded-lg border border-edge bg-bg px-3 py-2 text-sm focus:border-primary focus:outline-none"
+            />
+            <button
+              type="submit"
+              disabled={resendLoading}
+              className="rounded-lg border border-edge bg-bg px-4 py-2 text-xs font-semibold text-ink hover:border-primary hover:text-primary disabled:opacity-60"
+            >
+              {resendLoading ? 'Sending…' : 'Resend email'}
+            </button>
+          </div>
+          {resendStatus && (
+            <p
+              role={resendStatus.type === 'error' ? 'alert' : 'status'}
+              className={`rounded-lg p-2.5 text-xs ${resendStatus.type === 'error' ? 'border border-danger/20 bg-danger/5 text-danger' : 'bg-success-light text-success'}`}
+            >
+              {resendStatus.message}
+            </p>
+          )}
+        </form>
+        <Link to="/login" className="mt-6 inline-flex rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-white">Sign in</Link>
       </div>
     );
   }
@@ -95,22 +165,18 @@ export default function AccountStatus() {
   const status = registration?.status ?? registrationStatus;
   const isPersonal = registration?.registration_type === 'personal';
   const isBusiness = registration?.registration_type === 'business';
-  const needsProof = isBusiness && status === 'pending' && emailVerified && !registration?.payment_screenshot_path;
-  const statusMessage = !emailVerified
-    ? 'Verify your email address before using member features. Check your inbox for the confirmation link.'
-    : !registration
-      ? 'Your existing account remains active.'
-      : isPersonal
-        ? status === 'approved'
-          ? 'Your personal account is verified and approved. You can now use member features.'
-          : 'Your email is verified. Your personal account approval is being completed.'
-        : status === 'approved'
-          ? 'Your business account is approved. You can now use member features.'
-          : status === 'rejected'
-            ? 'Your business registration was not approved. Please contact SGR Arena support for help.'
-            : registration.payment_screenshot_path
-              ? 'Your business payment proof is in the review queue. Member features will unlock after approval.'
-              : 'Submit your EasyPaisa transaction screenshot to complete your business registration.';
+  const needsProof = isBusiness && status === 'pending' && !registration?.payment_screenshot_path;
+  const statusMessage = !registration
+    ? 'Your existing account remains active.'
+    : isPersonal
+      ? 'Your personal account is active. You can now use all member features.'
+      : status === 'approved'
+        ? 'Your business account is active and approved. You can now use all member features.'
+        : status === 'rejected'
+          ? 'Your business registration was declined. Please contact SGR Arena support for help.'
+          : registration.payment_screenshot_path
+            ? 'Your business request and payment screenshot have been sent to the Super Admin panel for approval. Your account will activate once approved.'
+            : 'Submit your EasyPaisa transaction screenshot to send your business account for Super Admin approval.';
 
   return (
     <div className="mx-auto my-10 max-w-2xl px-4">
@@ -125,7 +191,13 @@ export default function AccountStatus() {
           {statusMessage}
         </p>
 
-        {isBusiness && status === 'pending' && emailVerified && (
+        {redirectError && (
+          <p role="alert" className="mt-4 rounded-lg border border-danger/20 bg-danger/5 p-3 text-sm text-danger">
+            {redirectError}
+          </p>
+        )}
+
+        {isBusiness && status === 'pending' && (
           <div className="mt-6 rounded-xl border border-edge bg-bg p-4">
             {!registration.payment_screenshot_path && (
               <>
@@ -154,7 +226,7 @@ export default function AccountStatus() {
         {error && <p role="alert" className="mt-4 rounded-lg bg-danger/5 p-3 text-sm text-danger">{error}</p>}
         {registrationError && <p role="alert" className="mt-4 rounded-lg bg-danger/5 p-3 text-sm text-danger">{registrationError}</p>}
         {notice && <p role="status" className="mt-4 rounded-lg bg-success-light p-3 text-sm text-success">{notice}</p>}
-        {emailVerified && (!registration || status === 'approved') && <Link to="/profile" className="mt-6 inline-flex rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-white">Continue to your account</Link>}
+        {(!registration || isPersonal || status === 'approved') && <Link to="/profile" className="mt-6 inline-flex rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-white">Continue to your account</Link>}
         <Link to="/" className="mt-6 block text-sm font-medium text-primary hover:underline">Back to SGR Arena</Link>
       </section>
     </div>

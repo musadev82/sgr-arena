@@ -1,7 +1,12 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { getSupabaseClient } from '../lib/supabase';
-import { uploadRegistrationProof, type RegistrationType } from '../lib/registrations';
+import {
+  getAuthErrorMessage,
+  resendVerificationEmail,
+  uploadRegistrationProof,
+  type RegistrationType,
+} from '../lib/registrations';
 
 export default function Register() {
   const navigate = useNavigate();
@@ -15,6 +20,9 @@ export default function Register() {
   const [success, setSuccess] = useState(false);
   const [successMessage, setSuccessMessage] = useState('');
   const [successDestination, setSuccessDestination] = useState('/login');
+  const [signupEmail, setSignupEmail] = useState('');
+  const [resendLoading, setResendLoading] = useState(false);
+  const [resendStatus, setResendStatus] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
   function validate() {
     const errs: Record<string, string> = {};
@@ -46,13 +54,14 @@ export default function Register() {
     setLoading(true);
     setErrors({});
 
-    let data: { session: { user: { id: string } } | null } = { session: null };
-    let error: Error | null = null;
+    let data: { user: { id: string; identities?: unknown[] } | null; session: { user: { id: string } } | null } = { user: null, session: null };
+    let error: unknown = null;
+    const trimmedEmail = form.email.trim();
 
     try {
       if (!accountType) throw new Error('Choose an account type to continue.');
       const response = await getSupabaseClient().auth.signUp({
-        email: form.email.trim(),
+        email: trimmedEmail,
         password: form.password,
         options: {
           emailRedirectTo: `${window.location.origin}/account-status`,
@@ -75,14 +84,26 @@ export default function Register() {
 
     if (error) {
       setLoading(false);
-      setErrors({ form: error.message });
+      setErrors({ form: getAuthErrorMessage(error, 'Unable to create your account right now.') });
+      setForm(current => ({ ...current, password: '', confirm: '' }));
+      return;
+    }
+
+    if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+      setLoading(false);
+      setSignupEmail(trimmedEmail);
+      setErrors({
+        form: 'An account with this email already exists. Try signing in instead.',
+      });
       setForm(current => ({ ...current, password: '', confirm: '' }));
       return;
     }
 
     if (data.session) {
       try {
-        if (accountType === 'business' && proof) await uploadRegistrationProof(data.session.user.id, proof);
+        if (accountType === 'business' && proof) {
+          await uploadRegistrationProof(data.session.user.id, proof);
+        }
       } catch (requestError) {
         setLoading(false);
         setSuccessDestination('/account-status');
@@ -92,16 +113,36 @@ export default function Register() {
         return;
       }
       setForm(current => ({ ...current, password: '', confirm: '' }));
-      navigate('/account-status', { replace: true });
+      navigate(accountType === 'personal' ? '/profile' : '/account-status', { replace: true });
       return;
     }
 
     setLoading(false);
+    setSignupEmail(trimmedEmail);
+    setResendStatus(null);
     setForm(current => ({ ...current, password: '', confirm: '' }));
     setSuccessMessage(accountType === 'business'
-      ? 'Check your email to verify your account. After verifying and signing in, submit your payment screenshot for review. You will need to select the screenshot again.'
-      : 'Check your email to verify your account, then sign in to use SGR Arena member features.');
+      ? 'Your business account was created, but Supabase Auth still has "Confirm email" enabled so a session was not started yet. Disable "Confirm email" in Supabase Authentication settings for instant registration without email confirmation.'
+      : 'Your personal account was created, but Supabase Auth still has "Confirm email" enabled so a session was not started yet. Disable "Confirm email" in Supabase Authentication settings for instant activation without email confirmation.');
     setSuccess(true);
+  }
+
+  async function handleResendVerification() {
+    const emailToResend = (signupEmail || form.email).trim();
+    if (!emailToResend) {
+      setResendStatus({ type: 'error', message: 'Enter your email address first.' });
+      return;
+    }
+    setResendLoading(true);
+    setResendStatus(null);
+    try {
+      await resendVerificationEmail(emailToResend);
+      setResendStatus({ type: 'success', message: `Verification email requested for ${emailToResend}. Check your inbox and spam folder.` });
+    } catch (requestError) {
+      setResendStatus({ type: 'error', message: getAuthErrorMessage(requestError, 'Unable to resend the verification email right now.') });
+    } finally {
+      setResendLoading(false);
+    }
   }
 
   const fields = accountType === 'business' ? [
@@ -138,6 +179,26 @@ export default function Register() {
               </div>
               <p className="text-sm font-semibold text-ink">Account created!</p>
               <p className="text-xs text-muted mt-1">{successMessage}</p>
+              {successDestination === '/login' && (
+                <div className="mt-4 space-y-2">
+                  <button
+                    type="button"
+                    disabled={resendLoading}
+                    onClick={() => void handleResendVerification()}
+                    className="w-full rounded-lg border border-edge bg-bg px-3 py-2 text-xs font-semibold text-ink hover:border-primary hover:text-primary transition-colors disabled:opacity-60"
+                  >
+                    {resendLoading ? 'Sending…' : 'Resend verification email'}
+                  </button>
+                  {resendStatus && (
+                    <p
+                      role={resendStatus.type === 'error' ? 'alert' : 'status'}
+                      className={`rounded-lg p-2.5 text-xs ${resendStatus.type === 'error' ? 'border border-danger/20 bg-danger/5 text-danger' : 'bg-success-light text-success'}`}
+                    >
+                      {resendStatus.message}
+                    </p>
+                  )}
+                </div>
+              )}
               <Link to={successDestination} className="inline-block mt-4 text-sm font-semibold text-primary hover:underline">{successDestination === '/login' ? 'Sign in to finish registration' : 'Continue to account status'}</Link>
             </div>
           ) : !showRegistrationForm ? (
@@ -148,12 +209,12 @@ export default function Register() {
                   {
                     type: 'personal',
                     title: 'Personal Account',
-                    description: 'For readers, reviewers, and community members. No payment or business details required.',
+                    description: 'For readers, reviewers, and community members. Activated immediately with no payment or email confirmation required.',
                   },
                   {
                     type: 'business',
                     title: 'Business & Advertising Account',
-                    description: 'For businesses interested in advertising and affiliate opportunities. Email verification and Super Admin approval are required.',
+                    description: 'For businesses interested in advertising and affiliate opportunities. Upload payment proof for Super Admin approval.',
                   },
                 ] as const).map(option => {
                   const selected = accountType === option.type;
@@ -221,10 +282,29 @@ export default function Register() {
               </button>
               <p className="rounded-lg border border-primary/20 bg-primary-light p-3 text-xs text-primary">
                 {accountType === 'personal'
-                  ? 'Verify your email address to activate your Personal Account.'
-                  : 'Business accounts require email verification, payment proof, and Super Admin approval.'}
+                  ? 'No email confirmation required. Your Personal Account will be activated immediately.'
+                  : 'Upload your EasyPaisa payment screenshot. Your Business Account will be activated after Super Admin approval.'}
               </p>
-              {errors.form && <p className="text-xs text-danger" role="alert">{errors.form}</p>}
+              {errors.form && (
+                <div role="alert" className="rounded-lg border border-danger/20 bg-danger/5 p-3 text-xs text-danger space-y-2">
+                  <p>{errors.form}</p>
+                  {signupEmail && (
+                    <button
+                      type="button"
+                      disabled={resendLoading}
+                      onClick={() => void handleResendVerification()}
+                      className="font-semibold text-primary hover:underline disabled:opacity-60"
+                    >
+                      {resendLoading ? 'Sending…' : 'Resend verification email'}
+                    </button>
+                  )}
+                  {resendStatus && (
+                    <p className={resendStatus.type === 'error' ? 'text-danger' : 'text-success'}>
+                      {resendStatus.message}
+                    </p>
+                  )}
+                </div>
+              )}
               {fields.map(field => (
                 <div key={field.key}>
                   <label htmlFor={`register-${field.key}`} className="text-xs font-medium text-ink mb-1 block">{field.label}</label>

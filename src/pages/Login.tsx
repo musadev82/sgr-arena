@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { getSupabaseClient } from '../lib/supabase';
+import { getAuthErrorMessage, resendVerificationEmail } from '../lib/registrations';
 
 export default function Login() {
   const navigate = useNavigate();
@@ -14,6 +15,9 @@ export default function Login() {
   const [recoveryLoading, setRecoveryLoading] = useState(false);
   const [recoveryError, setRecoveryError] = useState('');
   const [recoverySent, setRecoverySent] = useState(false);
+  const [needsVerificationResend, setNeedsVerificationResend] = useState(false);
+  const [resendLoading, setResendLoading] = useState(false);
+  const [resendStatus, setResendStatus] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
   const locationState = location.state as { from?: string; passwordResetSuccess?: boolean; signOutWarning?: string } | null;
 
@@ -32,9 +36,10 @@ export default function Login() {
     if (Object.keys(errs).length) { setErrors(errs); return; }
     setLoading(true);
     setErrors({});
+    setNeedsVerificationResend(false);
+    setResendStatus(null);
 
-    let error: Error | null = null;
-    let emailVerified = false;
+    let error: unknown = null;
 
     try {
       const client = getSupabaseClient();
@@ -49,25 +54,41 @@ export default function Login() {
         password: form.password,
       });
       error = authError ?? (data.session ? null : new Error('No authenticated session was returned.'));
-      emailVerified = !!data.user?.email_confirmed_at;
     } catch (requestError) {
       error = requestError instanceof Error ? requestError : new Error('Unable to sign in right now.');
     }
 
     if (error) {
       setLoading(false);
-      setErrors({ form: error.message });
-      return;
-    }
-
-    if (!emailVerified) {
-      navigate('/account-status', { replace: true, state: { emailVerificationRequired: true } });
+      const rawMessage = error instanceof Error ? error.message : '';
+      if (/email not confirmed/i.test(rawMessage)) {
+        setNeedsVerificationResend(true);
+      }
+      setErrors({ form: getAuthErrorMessage(error, 'Unable to sign in right now.') });
       return;
     }
 
     setSuccess(true);
     const from = locationState?.from;
     navigate(from || '/profile', { replace: true });
+  }
+
+  async function handleResendVerification() {
+    const email = form.email.trim();
+    if (!email || !/\S+@\S+\.\S+/.test(email)) {
+      setResendStatus({ type: 'error', message: 'Enter a valid email address above first.' });
+      return;
+    }
+    setResendLoading(true);
+    setResendStatus(null);
+    try {
+      await resendVerificationEmail(email);
+      setResendStatus({ type: 'success', message: `Verification email requested for ${email}. Check your inbox and spam folder.` });
+    } catch (requestError) {
+      setResendStatus({ type: 'error', message: getAuthErrorMessage(requestError, 'Unable to resend the verification email right now.') });
+    } finally {
+      setResendLoading(false);
+    }
   }
 
   async function handleForgotPassword(e: React.FormEvent) {
@@ -163,7 +184,26 @@ export default function Login() {
             </form>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-4">
-              {errors.form && <p className="text-xs text-danger" role="alert">{errors.form}</p>}
+              {errors.form && (
+                <div role="alert" className="rounded-lg border border-danger/20 bg-danger/5 p-3 text-xs text-danger space-y-2">
+                  <p>{errors.form}</p>
+                  {needsVerificationResend && (
+                    <button
+                      type="button"
+                      disabled={resendLoading}
+                      onClick={() => void handleResendVerification()}
+                      className="font-semibold text-primary hover:underline disabled:opacity-60"
+                    >
+                      {resendLoading ? 'Sending…' : 'Resend verification email'}
+                    </button>
+                  )}
+                  {resendStatus && (
+                    <p className={resendStatus.type === 'error' ? 'text-danger' : 'text-success'}>
+                      {resendStatus.message}
+                    </p>
+                  )}
+                </div>
+              )}
               <div>
                 <label className="text-xs font-medium text-ink mb-1 block">Email address</label>
                 <input

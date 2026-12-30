@@ -14,8 +14,8 @@ type Filter = 'all' | RegistrationStatus;
 
 const FILTERS: Array<{ key: Filter; label: string }> = [
   { key: 'all', label: 'All accounts' },
-  { key: 'pending', label: 'Needs review' },
-  { key: 'approved', label: 'Approved' },
+  { key: 'pending', label: 'Needs approval' },
+  { key: 'approved', label: 'Active accounts' },
   { key: 'rejected', label: 'Declined' },
 ];
 
@@ -160,7 +160,7 @@ export default function SuperAdminDashboard() {
                 aria-pressed={registrationType === type}
                 className={`rounded-xl border bg-white p-4 text-left shadow-sm transition ${registrationType === type ? 'border-violet-300 ring-2 ring-violet-100' : 'border-slate-200 hover:border-slate-300'}`}
               >
-                <p className="text-xs font-medium text-slate-500">{type === 'personal' ? 'Personal Registrations' : 'Business Registrations'}</p>
+                <p className="text-xs font-medium text-slate-500">{type === 'personal' ? 'Active Personal Users' : 'Business Accounts & Requests'}</p>
                 <p className="mt-2 text-2xl font-bold text-slate-900">{typeCounts[type]}</p>
               </button>
             ))}
@@ -181,9 +181,13 @@ export default function SuperAdminDashboard() {
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-4">
               <div>
                 <h3 className="text-sm font-bold">
-                  {registrationType === 'personal' ? 'Personal Registrations' : 'Business Registrations'} · {FILTERS.find(item => item.key === filter)?.label}
+                  {registrationType === 'personal' ? 'Personal Accounts' : 'Business Accounts'} · {FILTERS.find(item => item.key === filter)?.label}
                 </h3>
-                <p className="mt-0.5 text-xs text-slate-500">Email verification, registration details, and approval status</p>
+                <p className="mt-0.5 text-xs text-slate-500">
+                  {registrationType === 'personal'
+                    ? 'Active personal user accounts registered directly without email confirmation.'
+                    : 'Review upcoming business requests with payment proof and view active business accounts.'}
+                </p>
               </div>
               <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-600">{visibleRegistrations.length} records</span>
             </div>
@@ -201,12 +205,11 @@ export default function SuperAdminDashboard() {
                     <tr>
                       <th className="px-5 py-3 font-semibold">User email</th>
                       <th className="px-5 py-3 font-semibold">Business details</th>
-                      <th className="px-5 py-3 font-semibold">Registration type</th>
-                      <th className="px-5 py-3 font-semibold">Email verification</th>
+                      <th className="px-5 py-3 font-semibold">Account type</th>
                       <th className="px-5 py-3 font-semibold">Registration date</th>
                       <th className="px-5 py-3 font-semibold">Payment proof</th>
-                      <th className="px-5 py-3 font-semibold">Approval status</th>
-                      <th className="px-5 py-3 text-right font-semibold">Review</th>
+                      <th className="px-5 py-3 font-semibold">Account status</th>
+                      <th className="px-5 py-3 text-right font-semibold">Action</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
@@ -224,11 +227,6 @@ export default function SuperAdminDashboard() {
                           ) : <span className="text-xs text-slate-400">Not applicable</span>}
                         </td>
                         <td className="whitespace-nowrap px-5 py-4 text-xs capitalize text-slate-600">{item.registration_type}</td>
-                        <td className="whitespace-nowrap px-5 py-4">
-                          <span className={`text-xs font-medium ${item.email_verified_at ? 'text-emerald-700' : 'text-amber-700'}`}>
-                            {item.email_verified_at ? 'Verified' : 'Not verified'}
-                          </span>
-                        </td>
                         <td className="whitespace-nowrap px-5 py-4 text-xs text-slate-500">{formatDate(item.submitted_at)}</td>
                         <td className="px-5 py-4">
                           {item.registration_type === 'personal' ? (
@@ -238,7 +236,9 @@ export default function SuperAdminDashboard() {
                           ) : <span className="text-xs text-slate-400">Not submitted</span>}
                         </td>
                         <td className="px-5 py-4">
-                          <span className={`inline-flex rounded-full px-2.5 py-1 text-[10px] font-semibold ring-1 ring-inset ${statusClass[item.status]}`}>{item.status}</span>
+                          <span className={`inline-flex rounded-full px-2.5 py-1 text-[10px] font-semibold ring-1 ring-inset ${statusClass[item.status]}`}>
+                            {item.status === 'approved' ? 'Active' : item.status === 'pending' ? 'Pending approval' : 'Declined'}
+                          </span>
                         </td>
                         <td className="px-5 py-4">
                           {item.registration_type === 'business' && item.status === 'pending' ? (

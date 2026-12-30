@@ -98,3 +98,56 @@ export async function reviewRegistration(userId: string, reviewerId: string, sta
   if (error) throw error;
   if (!data) throw new Error('This registration was already reviewed. Refresh the list and try again.');
 }
+
+export async function resendVerificationEmail(email: string) {
+  const trimmedEmail = email.trim();
+  if (!trimmedEmail) throw new Error('Enter your email address first.');
+  const { error } = await getSupabaseClient().auth.resend({
+    type: 'signup',
+    email: trimmedEmail,
+    options: {
+      emailRedirectTo: `${window.location.origin}/account-status`,
+    },
+  });
+  if (error) throw error;
+}
+
+export function getAuthErrorMessage(error: unknown, fallback: string): string {
+  const message = error instanceof Error ? error.message : '';
+  const code = typeof error === 'object' && error !== null && 'code' in error
+    ? String((error as { code?: unknown }).code ?? '')
+    : '';
+  const normalized = `${code} ${message}`.toLowerCase();
+
+  if (normalized.includes('rate_limit') || normalized.includes('rate limit') || normalized.includes('over_email_send_rate_limit')) {
+    return 'Too many verification emails were requested. Wait a few minutes and try again.';
+  }
+  if (normalized.includes('error sending confirmation email') || normalized.includes('smtp')) {
+    return `Verification email could not be sent (${message || 'email service error'}). Please try again later or contact support.`;
+  }
+  if (normalized.includes('user_already_exists') || normalized.includes('already registered')) {
+    return 'An account with this email already exists. Try signing in instead.';
+  }
+  if (normalized.includes('email not confirmed')) {
+    return 'Your email address is not verified yet. Check your inbox (and spam folder) or resend the verification email below.';
+  }
+  if (normalized.includes('otp_expired') || normalized.includes('invalid or has expired')) {
+    return 'This verification link is invalid or has expired. Request a new verification email below.';
+  }
+  return message || fallback;
+}
+
+export function readAuthRedirectError(): string {
+  const searchParams = new URLSearchParams(window.location.search);
+  const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+  const error = searchParams.get('error') || hashParams.get('error');
+  const errorCode = searchParams.get('error_code') || hashParams.get('error_code');
+  const errorDescription = searchParams.get('error_description') || hashParams.get('error_description');
+
+  if (!error && !errorCode && !errorDescription) return '';
+  if (errorCode === 'otp_expired') {
+    return 'This verification link is invalid or has expired. Request a new verification email below.';
+  }
+  const readable = (errorDescription || errorCode || error || '').replace(/\+/g, ' ');
+  return `Verification failed: ${readable}`;
+}
