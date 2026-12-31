@@ -174,7 +174,9 @@ export default function AccountStatus() {
         ? 'Your business account is active and approved. You can now use all member features.'
         : status === 'rejected'
           ? 'Your business registration was declined. Please contact SGR Arena support for help.'
-          : registration.payment_screenshot_path
+          : status === 'removed'
+            ? 'This account has been deactivated by an administrator. Please contact SGR Arena support if you believe this is a mistake.'
+            : registration.payment_screenshot_path
             ? 'Your business request and payment screenshot have been sent to the Super Admin panel for approval. Your account will activate once approved.'
             : 'Submit your EasyPaisa transaction screenshot to send your business account for Super Admin approval.';
 

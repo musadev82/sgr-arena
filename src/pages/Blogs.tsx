@@ -59,10 +59,22 @@ export default function Blogs() {
       <div className="mb-8 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">Insights</p>
-          <h1 className="mt-2 font-display text-3xl font-bold text-ink md:text-4xl">Blogs</h1>
+          <div className="mt-2 flex flex-wrap items-center gap-3">
+            <h1 className="font-display text-3xl font-bold text-ink md:text-4xl">Blogs</h1>
+            {!loading && !error && (
+              <span className="inline-flex items-center rounded-full border border-primary/20 bg-primary-light px-3 py-1 text-xs font-semibold text-primary">
+                {blogs.length} Published {blogs.length === 1 ? 'Blog' : 'Blogs'}
+              </span>
+            )}
+          </div>
           <p className="mt-3 max-w-2xl text-sm text-muted md:text-base">
             Share your smartphone experience, reviews, guides, and technology insights with the SGR Arena community.
           </p>
+          {!loading && !error && filteredBlogs.length !== blogs.length && (
+            <p className="mt-2 text-xs text-muted">
+              Showing {filteredBlogs.length} of {blogs.length} published {blogs.length === 1 ? 'blog' : 'blogs'}
+            </p>
+          )}
         </div>
 
         <Link

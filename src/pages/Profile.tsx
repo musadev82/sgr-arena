@@ -6,6 +6,16 @@ import PhoneCard from '../components/PhoneCard';
 import BlogCard from '../components/blogs/BlogCard';
 import { useAuth } from '../context/AuthContext';
 import { fetchPublishedBlogsByAuthor } from '../lib/blogsService';
+import { getUserRegistration, type UserRegistration } from '../lib/registrations';
+import {
+  formatPKR,
+  getLatestPartnerRequest,
+  getMyPartnerRequests,
+  getPartnerFeeAmount,
+  type PartnerRequest,
+  type PartnerRequestType,
+} from '../lib/partnerRequests';
+import PartnerRequestModal from '../components/PartnerRequestModal';
 
 export default function Profile() {
   const { user, signOut } = useAuth();
@@ -14,6 +24,11 @@ export default function Profile() {
   const [publishedBlogs, setPublishedBlogs] = useState<Blog[]>([]);
   const [blogsLoading, setBlogsLoading] = useState(true);
   const [blogsError, setBlogsError] = useState('');
+  const [registration, setRegistration] = useState<UserRegistration | null>(null);
+  const [partnerRequests, setPartnerRequests] = useState<PartnerRequest[]>([]);
+  const [partnerError, setPartnerError] = useState('');
+  const [partnerNotice, setPartnerNotice] = useState('');
+  const [openPartnerModal, setOpenPartnerModal] = useState<PartnerRequestType | null>(null);
   const accountName = user?.user_metadata?.full_name || 'SGR Arena User';
   const [profile, setProfile] = useState({ name: accountName, email: user?.email || '', bio: user?.user_metadata?.bio || 'No bio added yet.' });
   const [draft, setDraft] = useState(profile);
@@ -48,6 +63,61 @@ export default function Profile() {
       active = false;
     };
   }, [user]);
+
+  useEffect(() => {
+    const userId = user?.id;
+    if (!userId) {
+      setRegistration(null);
+      setPartnerRequests([]);
+      setPartnerError('');
+      return;
+    }
+
+    let active = true;
+    getUserRegistration(userId)
+      .then(async data => {
+        if (!active) return;
+        setRegistration(data);
+        if (data?.registration_type === 'business') {
+          try {
+            const requests = await getMyPartnerRequests(userId);
+            if (active) {
+              setPartnerRequests(requests);
+              setPartnerError('');
+            }
+          } catch (error) {
+            if (active) {
+              setPartnerError(error instanceof Error ? error.message : 'Unable to load partner request status.');
+            }
+          }
+        }
+      })
+      .catch(() => {
+        if (active) setRegistration(null);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [user?.id]);
+
+  const isBusinessAccount = registration?.registration_type === 'business';
+  const adsRequest = getLatestPartnerRequest(partnerRequests, 'ads');
+  const affiliateRequest = getLatestPartnerRequest(partnerRequests, 'affiliate');
+  const isAdsPartner = adsRequest?.status === 'approved';
+  const isAffiliatePartner = affiliateRequest?.status === 'approved';
+
+  function handlePartnerRequestSubmitted(created: PartnerRequest) {
+    setPartnerRequests(current => [created, ...current.filter(item => item.id !== created.id)]);
+    setOpenPartnerModal(null);
+    setPartnerError('');
+    const fee = formatPKR(created.payment_amount ?? getPartnerFeeAmount(created.request_type));
+    setPartnerNotice(
+      created.request_type === 'ads'
+        ? `Your Request for Ads (${fee}) has been saved and sent to the Super Admin panel for approval.`
+        : `Your Request for Affiliate Marketing (${fee}) has been saved and sent to the Super Admin panel for approval.`,
+    );
+  }
 
   function saveProfile() {
     setProfile(draft);
@@ -91,7 +161,25 @@ export default function Profile() {
               </div>
             ) : (
               <>
-                <h1 className="font-display text-xl font-bold text-ink">{profile.name}</h1>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h1 className="font-display text-xl font-bold text-ink">{profile.name}</h1>
+                  {isAdsPartner && (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-primary/30 bg-primary-light px-2.5 py-0.5 text-[11px] font-semibold text-primary">
+                      <svg className="h-3.5 w-3.5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                        <path fillRule="evenodd" d="M16.403 12.652a3 3 0 000-5.304 3 3 0 00-3.75-3.751 3 3 0 00-5.305 0 3 3 0 00-3.751 3.75 3 3 0 000 5.305 3 3 0 003.75 3.751 3 3 0 005.305 0 3 3 0 003.751-3.75zm-2.546-4.46a.75.75 0 00-1.214-.883l-3.483 4.79-1.88-1.88a.75.75 0 10-1.06 1.061l2.5 2.5a.75.75 0 001.137-.089l4-5.5z" clipRule="evenodd" />
+                      </svg>
+                      Ads Partner
+                    </span>
+                  )}
+                  {isAffiliatePartner && (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-success/30 bg-success-light px-2.5 py-0.5 text-[11px] font-semibold text-success">
+                      <svg className="h-3.5 w-3.5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                        <path fillRule="evenodd" d="M16.403 12.652a3 3 0 000-5.304 3 3 0 00-3.75-3.751 3 3 0 00-5.305 0 3 3 0 00-3.751 3.75 3 3 0 000 5.305 3 3 0 003.75 3.751 3 3 0 005.305 0 3 3 0 003.751-3.75zm-2.546-4.46a.75.75 0 00-1.214-.883l-3.483 4.79-1.88-1.88a.75.75 0 10-1.06 1.061l2.5 2.5a.75.75 0 001.137-.089l4-5.5z" clipRule="evenodd" />
+                      </svg>
+                      Affiliate Partner
+                    </span>
+                  )}
+                </div>
                 <p className="text-sm text-muted mt-0.5">{profile.email}</p>
                 <p className="text-sm text-ink mt-1">{profile.bio}</p>
                 <div className="flex items-center gap-4 mt-3 text-xs text-muted">
@@ -99,6 +187,70 @@ export default function Profile() {
                   <span><span className="font-bold text-ink">0</span> Posts</span>
                   <span><span className="font-bold text-ink">0</span> Favorites</span>
                 </div>
+                {isBusinessAccount && (
+                  <div className="mt-4 space-y-2">
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <button
+                        type="button"
+                        disabled={adsRequest?.status === 'pending' || adsRequest?.status === 'approved'}
+                        onClick={() => {
+                          setPartnerNotice('');
+                          setOpenPartnerModal('ads');
+                        }}
+                        className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors ${
+                          isAdsPartner
+                            ? 'border border-primary/30 bg-primary-light text-primary cursor-default'
+                            : adsRequest?.status === 'pending'
+                              ? 'border border-amber-200 bg-amber-50 text-amber-700 cursor-not-allowed'
+                              : 'bg-primary text-white hover:bg-primary-dark'
+                        }`}
+                      >
+                        {isAdsPartner
+                          ? 'Ads Partner ✓'
+                          : adsRequest?.status === 'pending'
+                            ? 'Ads Request Pending'
+                            : 'Register for ads'}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={affiliateRequest?.status === 'pending' || affiliateRequest?.status === 'approved'}
+                        onClick={() => {
+                          setPartnerNotice('');
+                          setOpenPartnerModal('affiliate');
+                        }}
+                        className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors ${
+                          isAffiliatePartner
+                            ? 'border border-success/30 bg-success-light text-success cursor-default'
+                            : affiliateRequest?.status === 'pending'
+                              ? 'border border-amber-200 bg-amber-50 text-amber-700 cursor-not-allowed'
+                              : 'border border-primary bg-primary-light text-primary hover:bg-primary hover:text-white'
+                        }`}
+                      >
+                        {isAffiliatePartner
+                          ? 'Affiliate Partner ✓'
+                          : affiliateRequest?.status === 'pending'
+                            ? 'Affiliate Request Pending'
+                            : 'Register for affiliate marketing'}
+                      </button>
+                    </div>
+                    {(adsRequest?.status === 'rejected' || affiliateRequest?.status === 'rejected') && (
+                      <p className="text-[11px] text-danger">
+                        {adsRequest?.status === 'rejected' && 'Your previous ads request was declined. You may resubmit. '}
+                        {affiliateRequest?.status === 'rejected' && 'Your previous affiliate marketing request was declined. You may resubmit.'}
+                      </p>
+                    )}
+                    {partnerNotice && (
+                      <p role="status" className="rounded-lg bg-success-light px-3 py-2 text-xs text-success">
+                        {partnerNotice}
+                      </p>
+                    )}
+                    {partnerError && (
+                      <p role="alert" className="rounded-lg border border-danger/20 bg-danger/5 px-3 py-2 text-xs text-danger">
+                        {partnerError}
+                      </p>
+                    )}
+                  </div>
+                )}
               </>
             )}
           </div>
@@ -210,6 +362,18 @@ export default function Profile() {
             <Link to="/phones" className="text-xs text-primary hover:underline mt-2 inline-block">Start reviewing phones →</Link>
           </div>
         </div>
+      )}
+
+      {openPartnerModal && user && (
+        <PartnerRequestModal
+          requestType={openPartnerModal}
+          userId={user.id}
+          defaultBusinessName={registration?.business_name}
+          defaultEmail={registration?.email || user.email}
+          defaultBusinessInformation={registration?.business_information}
+          onClose={() => setOpenPartnerModal(null)}
+          onSubmitted={handlePartnerRequestSubmitted}
+        />
       )}
     </div>
   );

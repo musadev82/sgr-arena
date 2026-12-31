@@ -1,8 +1,10 @@
 import { useState, useRef, useEffect } from 'react';
-import { Link, NavLink, useNavigate } from 'react-router-dom';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { phones } from '../data/phones';
 import Logo from './Logo';
 import { useAuth } from '../context/AuthContext';
+import { fetchPublishedBlogsCount } from '../lib/blogsService';
+import { isSupabaseConfigured } from '../lib/supabase';
 
 export default function Header() {
   const [searchOpen, setSearchOpen] = useState(false);
@@ -10,7 +12,9 @@ export default function Header() {
   const [searchResults, setSearchResults] = useState<typeof phones>([]);
   const [notifOpen, setNotifOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [publishedBlogsCount, setPublishedBlogsCount] = useState<number | null>(null);
   const searchRef = useRef<HTMLDivElement>(null);
+  const location = useLocation();
   const navigate = useNavigate();
   const {
     user,
@@ -46,6 +50,21 @@ export default function Header() {
     document.addEventListener('mousedown', handleClick);
     return () => document.removeEventListener('mousedown', handleClick);
   }, []);
+
+  useEffect(() => {
+    if (!isSupabaseConfigured) return;
+    let active = true;
+    fetchPublishedBlogsCount()
+      .then(count => {
+        if (active) setPublishedBlogsCount(count);
+      })
+      .catch(() => {
+        if (active) setPublishedBlogsCount(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [location.pathname]);
 
   const navLinkClass = ({ isActive }: { isActive: boolean }) =>
     `text-base font-medium transition-colors ${isActive ? 'text-primary' : 'text-ink hover:text-primary'}`;
@@ -194,6 +213,15 @@ export default function Header() {
               <NavLink to="/brands" className="text-sm text-muted hover:text-primary transition-colors">Brands</NavLink>
               <NavLink to="/compare" className="text-sm text-muted hover:text-primary transition-colors">Compare Phones</NavLink>
               <NavLink to="/finder" className="text-sm text-muted hover:text-primary transition-colors">Phone Finder</NavLink>
+              {publishedBlogsCount !== null && (
+                <Link
+                  to="/blogs"
+                  className="ml-auto inline-flex items-center gap-1.5 rounded-full border border-primary/20 bg-primary-light px-2.5 py-0.5 text-xs font-semibold text-primary transition-colors hover:bg-primary hover:text-white"
+                >
+                  <span>Published Blogs:</span>
+                  <span>{publishedBlogsCount}</span>
+                </Link>
+              )}
             </div>
           </div>
         </div>

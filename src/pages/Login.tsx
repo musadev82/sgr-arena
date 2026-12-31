@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { getSupabaseClient } from '../lib/supabase';
-import { getAuthErrorMessage, resendVerificationEmail } from '../lib/registrations';
+import { getAuthErrorMessage, getRegistrationStatus, resendVerificationEmail } from '../lib/registrations';
 
 export default function Login() {
   const navigate = useNavigate();
@@ -53,7 +53,17 @@ export default function Login() {
         email: form.email.trim(),
         password: form.password,
       });
-      error = authError ?? (data.session ? null : new Error('No authenticated session was returned.'));
+      if (authError) {
+        error = authError;
+      } else if (!data.session) {
+        error = new Error('No authenticated session was returned.');
+      } else {
+        const regStatus = await getRegistrationStatus(data.session.user.id);
+        if (regStatus === 'removed') {
+          await client.auth.signOut();
+          error = new Error('This account has been deactivated by an administrator. Contact SGR Arena support if you believe this is a mistake.');
+        }
+      }
     } catch (requestError) {
       error = requestError instanceof Error ? requestError : new Error('Unable to sign in right now.');
     }
